@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nekodeck"
-version = "1.0.0"
+version = "1.1.0"
 description = "Neko 三件套的聚合总控台：一个面板看全你的云、网关和监控"
 readme = "README.md"
 requires-python = ">=3.9"

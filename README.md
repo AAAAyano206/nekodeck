@@ -21,6 +21,7 @@ Neko 三件套的聚合总控台：一个面板看全你的云、网关和监控
 | 跨实例搜索 | 一个关键词同时搜云的文件内容、网关的审计、监控的告警 |
 | 定时巡检与日报 | 每 5 分钟把聚合结果存一份快照，按天算在线率、文件变化、请求/错误/告警 |
 | MCP 接入 | `nekodeck mcp` 起 stdio MCP 服务器，AI 客户端直接看聚合视图 |
+| 一键部署 | `nekodeck stack up` 自动挑端口、初始化三件套、起进程并登记；`down` 收掉 |
 | 透明代理 | `/api/v1/proxy/<实例>/...` 把请求原样转发给实例，前端不用处理 CORS |
 | 实例管理 | 名字、种类、地址、Bearer token 存在本地 `config.json`，token 只在服务端使用 |
 | 零依赖 | 标准库 `ThreadingHTTPServer` + `urllib` + 单页 HTML |
@@ -99,6 +100,7 @@ $ nekodeck check watch
 | `nekodeck inspect` | 立即巡检一次，快照写进 `deck.db` |
 | `nekodeck daily [--date] [--json]` | 当天日报（UTC 日期） |
 | `nekodeck mcp` | 以 MCP stdio 服务器运行 |
+| `nekodeck stack status\|plan\|up\|down` | 一键部署三件套（`--dry-run` 可预演） |
 | `nekodeck check <名字>` | 检查单个实例，输出 JSON |
 | `nekodeck token` | 打印管理 token |
 
@@ -136,6 +138,24 @@ nekodeck/
 Neko Deck 不存业务数据：`config.json` 里有实例列表和 token，`token` 是它自己的管理凭据。每次刷新都是去实例的 API 现场拉一遍，所以它看到的就是实例真实的当下。
 
 更细的分层和扩展点见 [docs/architecture.md](docs/architecture.md)。
+
+## 一键部署
+
+三件套装在同一台机器上时，一条命令把它们拉起来：
+
+```bash
+# 先装好三件套（nekocloud / nekogate / nekohub），再：
+nekodeck stack up
+# ✓ cloud  端口 8788  pid 76680
+# ✓ gate   端口 9091  pid 76682
+# ✓ watch  端口 8812  pid 76684
+# 三件套已登记到总控台，面板记得重启喵
+
+nekodeck stack status   # 看装了没、跑没跑、登记没
+nekodeck stack down     # 收掉并移除实例
+```
+
+会自动做这些事：挑空闲端口（默认 8787/9090/8811，被占用就顺延）、跑各自的 `init`、用 `python -m <包名>` 起进程（避开 `neko` 入口重名）、把各自的 token 读出来登记成实例。
 
 ## MCP
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.0 — 2026-11-30
+
+一键部署。
+
+- `nekodeck stack status|plan|up|down`：自动挑端口、初始化三件套、起进程、读 token 并登记
+- `--dry-run` 预演命令，不碰文件系统
+- 用 `python -m <包名>` 启动，绕开 nekocloud 与 nekohub 都叫 `neko` 的入口冲突
+
+
 ## v1.0.0 — 2026-11-30
 
 M4：MCP 与收尾。路线图四个里程碑全部完成。

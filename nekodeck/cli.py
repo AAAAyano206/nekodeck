@@ -14,6 +14,7 @@ from .search import search
 from .config import DeckConfig, Instance, resolve_data_dir
 from .inspect import Inspector
 from .mcp import serve_stdio
+from . import stack as stack_mod
 from .errors import BadRequest, DeckError
 from .server import run
 
@@ -136,6 +137,39 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_stack(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    action = args.action
+    if action == "status":
+        data = stack_mod.status(config)
+        for item in data["projects"]:
+            mark = "✓" if item["installed"] else "✗"
+            print("%s %-6s %-10s 数据 %s%s" % (
+                mark, item["kind"], "已装上" if item["installed"] else "没装",
+                item["data_dir"], "，已登记" if item["configured"] else ""))
+        return 0
+    if action == "plan":
+        items = stack_mod.plan(config)
+        for item in items:
+            mark = "✓" if item.available else "✗"
+            print("%s %-6s 端口 %-5s 命令：%s" % (mark, item.kind, "自动", " ".join(item.command)))
+        return 0
+    if action == "up":
+        data = stack_mod.up(config, dry_run=args.dry_run)
+        for item in data["projects"]:
+            if args.dry_run:
+                print("[预演] %-6s 端口 %-5d %s" % (item["kind"], item["port"], item["command"]))
+            else:
+                print("✓ %-6s 端口 %-5d pid %d" % (item["kind"], item["port"], item["pid"]))
+        print("三件套已登记到总控台，面板记得重启喵" if not args.dry_run else "预演完成喵")
+        return 0
+    if action == "down":
+        data = stack_mod.down(config)
+        print("收掉了：" + ("、".join(data["stopped"]) if data["stopped"] else "没有在跑的"))
+        return 0
+    raise BadRequest("未知动作：%s" % action)
+
+
 def cmd_mcp(args: argparse.Namespace) -> int:
     serve_stdio(open_config(args.data_dir))
     return 0
@@ -241,6 +275,11 @@ def build_parser() -> argparse.ArgumentParser:
     alerts = sub.add_parser("alerts", parents=[common], help="聚合事件墙")
     alerts.add_argument("--limit", type=int, default=30)
     alerts.set_defaults(func=cmd_alerts)
+
+    stack_cmd = sub.add_parser("stack", parents=[common], help="一键部署三件套")
+    stack_cmd.add_argument("action", choices=["status", "plan", "up", "down"])
+    stack_cmd.add_argument("--dry-run", action="store_true")
+    stack_cmd.set_defaults(func=cmd_stack)
 
     mcp_cmd = sub.add_parser("mcp", parents=[common], help="以 MCP stdio 服务器运行")
     mcp_cmd.set_defaults(func=cmd_mcp)

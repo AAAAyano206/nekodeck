@@ -60,6 +60,11 @@
   .lvl.info { background: #1e2a24; color: var(--green); }
   .empty { color: var(--dim); padding: 10px 2px; }
   form.add { display: grid; grid-template-columns: 1fr 130px 1.4fr 1fr auto; gap: 10px; }
+  .hit { padding: 9px 2px; border-top: 1px solid var(--line); }
+  .hit:first-child { border-top: 0; }
+  .hit-kind { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #22283a; color: var(--blue); margin-right: 6px; }
+  .hit-detail { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  form.search { display: flex; gap: 10px; margin-bottom: 10px; }
   @media (max-width: 900px) { form.add { grid-template-columns: 1fr 1fr; } }
   footer { color: var(--dim); font-size: 12px; margin-top: 24px; }
 </style>
@@ -77,6 +82,15 @@
   <div id="banner" class="banner"></div>
   <div id="totals" class="totals"></div>
   <div id="cards" class="grid"></div>
+
+  <div class="panel">
+    <h3>跨实例搜索</h3>
+    <form class="search" id="search-form">
+      <input id="search-q" placeholder="搜文件内容、网关审计、监控告警，比如 hello 或 404" style="flex:1">
+      <button type="submit" class="primary">搜索</button>
+    </form>
+    <div id="search-result" class="empty">输入关键词，一次问三个实例喵</div>
+  </div>
 
   <div class="panel">
     <h3>事件墙</h3>
@@ -210,6 +224,26 @@ async function refresh() {
   }
 }
 
+document.getElementById("search-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const q = document.getElementById("search-q").value.trim();
+  const box = document.getElementById("search-result");
+  if (!q) return;
+  box.className = "empty";
+  box.textContent = "搜索中…";
+  try {
+    const data = await api("/api/v1/search?q=" + encodeURIComponent(q));
+    if (!data.results.length) { box.textContent = "没有搜到「" + q + "」喵"; return; }
+    box.className = "";
+    box.innerHTML = data.results.map((r) => `
+      <div class="hit"><span class="hit-kind">${r.source}/${r.kind}</span><b>${r.title}</b>
+      ${r.detail ? `<div class="hit-detail">${r.detail}</div>` : ""}</div>`).join("");
+  } catch (err) {
+    box.className = "empty";
+    box.textContent = "搜索失败：" + err.message;
+  }
+});
+
 document.getElementById("save-token").addEventListener("click", () => {
   localStorage.setItem(TOKEN_KEY, document.getElementById("token").value.trim());
   refresh();
@@ -240,6 +274,13 @@ document.getElementById("add-form").addEventListener("submit", async (ev) => {
 document.getElementById("token").value = token();
 refresh();
 setInterval(refresh, 15000);
+
+// 支持控制台链接带 ?q= 直接搜索
+const initialQuery = new URLSearchParams(location.search).get("q");
+if (initialQuery) {
+  document.getElementById("search-q").value = initialQuery;
+  document.getElementById("search-form").dispatchEvent(new Event("submit"));
+}
 </script>
 </body>
 </html>

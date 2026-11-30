@@ -49,6 +49,7 @@ def fake_cloud():
             "saved_bytes": 1000,
         },
         "/api/v1/files": {"files": [{"path": "a.txt", "size": 10, "version": 1}]},
+        "/api/v1/search": {"query": "hello", "results": [{"path": "notes/hello.txt", "snippet": "hello deck"}]},
     }
     server = _make_server(routes)
     yield "http://127.0.0.1:%d" % server.server_port

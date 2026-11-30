@@ -11,6 +11,7 @@ from typing import Optional
 
 from . import __version__
 from .aggregate import check_one, collect, collect_alerts
+from .search import search
 from .clients import Remote
 from .config import DeckConfig, Instance
 from .errors import BadRequest, DeckError, Unauthorized, UpstreamError
@@ -153,6 +154,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, collect(self.app.config, timeout=max(1.0, min(30.0, timeout))))
         if parts == ["alerts"] and method == "GET":
             return self._send_json(200, collect_alerts(self.app.config))
+        if parts == ["search"] and method == "GET":
+            q = query.get("q", [""])[0]
+            limit = int(query.get("limit", ["20"])[0])
+            try:
+                return self._send_json(200, search(self.app.config, q, limit=max(1, min(100, limit))))
+            except ValueError as exc:
+                raise BadRequest(str(exc))
         if len(parts) >= 2 and parts[0] == "proxy":
             return self._proxy(method, parts[1], parts[2:], urllib.parse.urlsplit(self.path).query)
         raise BadRequest("没有这个 API 喵", code="unknown_endpoint")

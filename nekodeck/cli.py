@@ -10,8 +10,9 @@ from typing import List, Optional
 
 from . import __version__
 from .aggregate import collect, collect_alerts
+from .search import search
 from .config import DeckConfig, Instance, resolve_data_dir
-from .errors import DeckError
+from .errors import BadRequest, DeckError
 from .server import run
 
 KIND_LABEL = {"cloud": "云", "gate": "网关", "watch": "监控"}
@@ -119,6 +120,25 @@ def cmd_alerts(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_search(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    try:
+        data = search(config, args.query, limit=args.limit)
+    except ValueError as exc:
+        raise BadRequest(str(exc))
+    if not data["results"]:
+        print("没有搜到「%s」喵" % data["query"])
+        return 0
+    for item in data["results"]:
+        print("[%s/%s] %s" % (item["source"], item["kind"], item["title"]))
+        if item["detail"]:
+            print("    " + item["detail"])
+    print("共 %d 条，用时 %.1f ms" % (len(data["results"]), data["took_ms"]))
+    for failure in data["failures"]:
+        print("  ✗ %s 搜索失败：%s" % (failure["source"], failure["detail"]))
+    return 0
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     config = open_config(args.data_dir)
     from .aggregate import check_one
@@ -184,6 +204,11 @@ def build_parser() -> argparse.ArgumentParser:
     alerts = sub.add_parser("alerts", parents=[common], help="聚合事件墙")
     alerts.add_argument("--limit", type=int, default=30)
     alerts.set_defaults(func=cmd_alerts)
+
+    search_cmd = sub.add_parser("search", parents=[common], help="跨实例搜索")
+    search_cmd.add_argument("query")
+    search_cmd.add_argument("--limit", type=int, default=20)
+    search_cmd.set_defaults(func=cmd_search)
 
     check = sub.add_parser("check", parents=[common], help="检查单个实例")
     check.add_argument("name")

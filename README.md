@@ -18,6 +18,7 @@ Neko 三件套的聚合总控台：一个面板看全你的云、网关和监控
 | 三件套聚合 | 云（文件/占用/去重）、网关（请求/错误/服务/设备）、监控（CPU/内存/告警/探测）一张总览 |
 | 统一事件墙 | 监控的告警 + 网关的错误请求合并成一条时间线，按级别标色 |
 | 并发拉取 | 每个实例一个线程，掉线只标红不拖垮面板 |
+| 跨实例搜索 | 一个关键词同时搜云的文件内容、网关的审计、监控的告警 |
 | 透明代理 | `/api/v1/proxy/<实例>/...` 把请求原样转发给实例，前端不用处理 CORS |
 | 实例管理 | 名字、种类、地址、Bearer token 存在本地 `config.json`，token 只在服务端使用 |
 | 零依赖 | 标准库 `ThreadingHTTPServer` + `urllib` + 单页 HTML |
@@ -92,6 +93,7 @@ $ nekodeck check watch
 | `nekodeck instance ls` / `rm` | 列出 / 删除实例 |
 | `nekodeck summary [--timeout]` | 一次性聚合摘要 |
 | `nekodeck alerts [--limit]` | 事件墙（监控告警 + 网关错误） |
+| `nekodeck search <关键词>` | 跨实例搜索（文件 / 审计 / 告警） |
 | `nekodeck check <名字>` | 检查单个实例，输出 JSON |
 | `nekodeck token` | 打印管理 token |
 
@@ -108,6 +110,7 @@ $ nekodeck check watch
 | POST | `/api/v1/instances/<名字>/check` | 单独检查一个实例 |
 | GET | `/api/v1/summary?timeout=5` | 聚合摘要 |
 | GET | `/api/v1/alerts` | 事件墙 |
+| GET | `/api/v1/search?q=&limit=20` | 跨实例搜索 |
 | GET | `/api/v1/proxy/<实例>/<路径>` | 透明转发到实例（任意方法） |
 
 ## 架构
@@ -136,7 +139,7 @@ Neko Deck 不存业务数据：`config.json` 里有实例列表和 token，`toke
 ## 路线图
 
 - [x] **M1**：实例管理、并发聚合、事件墙、透明代理、控制台（v0.1.0）
-- [ ] **M2**：跨实例统一搜索（云的文件 + 监控的指标 + 网关的审计）
+- [x] **M2**：跨实例统一搜索（云的文件 + 监控的告警 + 网关的审计），v0.2.0
 - [ ] **M3**：定时巡检与日报（快照对比、掉线趋势）
 - [ ] **M4**：MCP 暴露聚合视图，v1.0.0
 

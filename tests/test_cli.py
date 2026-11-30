@@ -51,3 +51,9 @@ def test_alerts_empty(tmp_path: Path):
     result = run_cli(tmp_path, "alerts")
     assert result.returncode == 0
     assert "没有事件" in result.stdout
+
+
+def test_search_empty(tmp_path: Path):
+    result = run_cli(tmp_path, "search", "hello")
+    assert result.returncode == 0, result.stderr
+    assert "没有搜到" in result.stdout

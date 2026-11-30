@@ -96,3 +96,15 @@ def test_unknown_endpoint(deck):
     base, app = deck
     status, _, _ = request(base + "/api/v1/nope", token=app.token)
     assert status == 400
+
+
+def test_search_endpoint(deck, fake_cloud):
+    base, app = deck
+    app.config.add(Instance(name="cloud", kind="cloud", url=fake_cloud, token="t"))
+    app.config.save()
+    status, body, _ = request(base + "/api/v1/search?q=hello", token=app.token)
+    assert status == 200
+    data = json.loads(body)
+    assert data["counts"]["cloud"] == 1
+    status, body, _ = request(base + "/api/v1/search?q=", token=app.token)
+    assert status == 400

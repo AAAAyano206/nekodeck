@@ -1,27 +1,215 @@
-"""命令行入口。
-
-骨架只做三件事：解析参数、给 --version、跑 run()。把 run() 换成真正要做的事。
-"""
+"""命令行入口：初始化、登记实例、启动面板、查聚合摘要。"""
 
 from __future__ import annotations
 
 import argparse
+import json
+import sys
+from pathlib import Path
+from typing import List, Optional
 
 from . import __version__
+from .aggregate import collect, collect_alerts
+from .config import DeckConfig, Instance, resolve_data_dir
+from .errors import DeckError
+from .server import run
+
+KIND_LABEL = {"cloud": "云", "gate": "网关", "watch": "监控"}
 
 
-def run(args: argparse.Namespace) -> int:
-    print("nekodeck %s 就绪" % __version__)
+def human_size(value: int) -> str:
+    size = float(value or 0)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if size < 1024 or unit == "TiB":
+            return ("%.1f %s" % (size, unit)) if unit != "B" else ("%d B" % size)
+        size /= 1024
+    return "%d B" % value
+
+
+def open_config(data_dir: Path) -> DeckConfig:
+    data_dir.mkdir(parents=True, exist_ok=True)
+    return DeckConfig.load(data_dir)
+
+
+def _mask(instance: Instance) -> str:
+    return "有" if instance.token else "无"
+
+
+# ---------- 子命令 ----------
+def cmd_init(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    if args.port:
+        config.port = args.port
+    if args.host:
+        config.host = args.host
+    config.save()
+    token = config.ensure_token()
+    print("初始化好了喵：%s" % config.data_dir)
+    print("管理 token：%s" % token)
+    print("控制台：%s" % config.bind_url())
     return 0
 
 
+def cmd_instance_add(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    config.add(Instance(name=args.name, kind=args.kind, url=args.url, token=args.token or ""))
+    config.save()
+    print("实例 %s（%s → %s）登记好了喵" % (args.name, KIND_LABEL[args.kind], args.url))
+    return 0
+
+
+def cmd_instance_ls(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    if not config.instances:
+        print("还没有实例喵。用 `nekodeck instance add` 加一个吧")
+        return 0
+    print("%-12s %-6s %-34s %s" % ("名字", "种类", "地址", "token"))
+    for inst in config.sorted_instances():
+        print("%-12s %-6s %-34s %s" % (inst.name, KIND_LABEL.get(inst.kind, inst.kind), inst.url, _mask(inst)))
+    return 0
+
+
+def cmd_instance_rm(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    config.remove(args.name)
+    config.save()
+    print("删掉了实例 %s" % args.name)
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    run(args.data_dir, host=args.host, port=args.port, open_browser=args.open)
+    return 0
+
+
+def cmd_summary(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    data = collect(config, timeout=args.timeout)
+    totals = data["totals"]
+    print("实例 %d 个，在线 %d 个；文件 %d 个、占用 %s；请求 %d 次、错误 %d 次；告警 %d 条"
+          % (totals["instances"], totals["online"], totals["files"], human_size(totals["logical_bytes"]),
+             totals["requests"], totals["errors"], totals["alerts"]))
+    for item in data["instances"]:
+        if item["status"] != "ok":
+            print("  ✗ %-10s %-5s 掉线：%s" % (item["name"], KIND_LABEL.get(item["kind"], item["kind"]), item["detail"]))
+            continue
+        payload = item["data"]
+        if item["kind"] == "cloud":
+            detail = "文件 %d、占用 %s" % (payload.get("files", 0), human_size(payload.get("logical_bytes", 0)))
+        elif item["kind"] == "gate":
+            detail = "请求 %d、错误 %d、服务 %d 个" % (
+                payload.get("requests", 0), payload.get("errors", 0), len(payload.get("services", [])))
+        else:
+            values = payload.get("values", {})
+            detail = "CPU %s%%、内存 %s%%、告警 %d 条" % (
+                values.get("cpu_percent"), values.get("mem_used_percent"), payload.get("alerts", 0))
+        print("  ✓ %-10s %-5s %s（%s ms）" % (item["name"], KIND_LABEL.get(item["kind"], item["kind"]),
+                                              detail, item["latency_ms"]))
+    return 0
+
+
+def cmd_alerts(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    data = collect_alerts(config)
+    if not data["events"]:
+        print("没有事件喵，安安静静")
+        return 0
+    for event in data["events"][: args.limit]:
+        print("[%s] %-10s %s %s" % (event["level"], event["source"], event["at"], event["message"]))
+    return 0
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    from .aggregate import check_one
+
+    result = check_one(config.get(args.name), timeout=args.timeout)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if result["status"] == "ok" else 1
+
+
+def cmd_token(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    print(config.ensure_token())
+    return 0
+
+
+def cmd_version(args: argparse.Namespace) -> int:
+    print("nekodeck " + __version__)
+    return 0
+
+
+# ---------- 参数 ----------
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="nekodeck", description="Neko 三件套的聚合总控台：一个面板看全你的云、网关和监控")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--data", metavar="DIR", default=argparse.SUPPRESS,
+                        help="数据目录（默认 ~/.nekodeck）")
+    parser = argparse.ArgumentParser(prog="nekodeck", description="Neko 三件套的聚合总控台")
+    parser.add_argument("--data", metavar="DIR", default=None, help="数据目录（默认 ~/.nekodeck）")
     parser.add_argument("--version", action="version", version="%(prog)s " + __version__)
+    sub = parser.add_subparsers(dest="command")
+
+    init = sub.add_parser("init", parents=[common], help="初始化数据目录")
+    init.add_argument("--port", type=int)
+    init.add_argument("--host")
+    init.set_defaults(func=cmd_init)
+
+    serve = sub.add_parser("serve", parents=[common], help="启动聚合面板")
+    serve.add_argument("--host")
+    serve.add_argument("--port", type=int)
+    serve.add_argument("--open", action="store_true", help="启动后打开浏览器")
+    serve.set_defaults(func=cmd_serve)
+
+    instance = sub.add_parser("instance", parents=[common], help="管理实例")
+    inst_sub = instance.add_subparsers(dest="instance_command")
+
+    add = inst_sub.add_parser("add", parents=[common], help="加一个实例")
+    add.add_argument("name")
+    add.add_argument("--kind", required=True, choices=["cloud", "gate", "watch"])
+    add.add_argument("--url", required=True)
+    add.add_argument("--token", default=None)
+    add.set_defaults(func=cmd_instance_add)
+
+    ls = inst_sub.add_parser("ls", parents=[common], help="列出实例")
+    ls.set_defaults(func=cmd_instance_ls)
+
+    rm = inst_sub.add_parser("rm", parents=[common], help="删一个实例")
+    rm.add_argument("name")
+    rm.set_defaults(func=cmd_instance_rm)
+
+    summary = sub.add_parser("summary", parents=[common], help="一次性聚合摘要")
+    summary.add_argument("--timeout", type=float, default=5.0)
+    summary.set_defaults(func=cmd_summary)
+
+    alerts = sub.add_parser("alerts", parents=[common], help="聚合事件墙")
+    alerts.add_argument("--limit", type=int, default=30)
+    alerts.set_defaults(func=cmd_alerts)
+
+    check = sub.add_parser("check", parents=[common], help="检查单个实例")
+    check.add_argument("name")
+    check.add_argument("--timeout", type=float, default=5.0)
+    check.set_defaults(func=cmd_check)
+
+    token = sub.add_parser("token", parents=[common], help="显示管理 token")
+    token.set_defaults(func=cmd_token)
+
+    version = sub.add_parser("version", help="显示版本")
+    version.set_defaults(func=cmd_version)
+
     return parser
 
 
-def main(argv=None) -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return run(args)
+    if not getattr(args, "command", None):
+        parser.print_help()
+        return 0
+    args.data_dir = resolve_data_dir(getattr(args, "data", None))
+    try:
+        return args.func(args)
+    except DeckError as exc:
+        print("错误：%s" % exc, file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130

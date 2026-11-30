@@ -2,4 +2,12 @@
 
 ## v0.1.0 — 2026-11-30
 
-第一个版本。
+第一个版本（M1）。
+
+- 实例管理：`nekodeck instance add|ls|rm`，支持 cloud / gate / watch 三种实例
+- 并发聚合：每个实例一个线程拉摘要，掉线只标 `status=down`，不拖垮整体
+- 统一事件墙：nekohub 告警 + nekogate 错误审计合并成一条时间线
+- 透明代理：`/api/v1/proxy/<实例>/<路径>` 转发到已登记实例（任意方法）
+- 暗色控制台：总览卡片、事件墙、登记表单，15 秒自动刷新
+- CLI：`init` / `serve` / `instance` / `summary` / `alerts` / `check` / `token`
+- 零运行时依赖，标准库实现

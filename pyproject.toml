@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "ayano" }]
-keywords = ["cli", "tool"]
+keywords = ["dashboard", "aggregator", "nekocloud", "nekogate", "nekohub"]
 dependencies = []
 
 [project.optional-dependencies]

@@ -13,6 +13,7 @@ from .aggregate import collect, collect_alerts
 from .search import search
 from .config import DeckConfig, Instance, resolve_data_dir
 from .inspect import Inspector
+from .mcp import serve_stdio
 from .errors import BadRequest, DeckError
 from .server import run
 
@@ -135,6 +136,11 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mcp(args: argparse.Namespace) -> int:
+    serve_stdio(open_config(args.data_dir))
+    return 0
+
+
 def cmd_daily(args: argparse.Namespace) -> int:
     config = open_config(args.data_dir)
     inspector = Inspector(Path(config.data_dir) / "deck.db")
@@ -235,6 +241,9 @@ def build_parser() -> argparse.ArgumentParser:
     alerts = sub.add_parser("alerts", parents=[common], help="聚合事件墙")
     alerts.add_argument("--limit", type=int, default=30)
     alerts.set_defaults(func=cmd_alerts)
+
+    mcp_cmd = sub.add_parser("mcp", parents=[common], help="以 MCP stdio 服务器运行")
+    mcp_cmd.set_defaults(func=cmd_mcp)
 
     inspect_cmd = sub.add_parser("inspect", parents=[common], help="立即巡检一次")
     inspect_cmd.add_argument("--timeout", type=float, default=5.0)

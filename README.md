@@ -20,6 +20,7 @@ Neko 三件套的聚合总控台：一个面板看全你的云、网关和监控
 | 并发拉取 | 每个实例一个线程，掉线只标红不拖垮面板 |
 | 跨实例搜索 | 一个关键词同时搜云的文件内容、网关的审计、监控的告警 |
 | 定时巡检与日报 | 每 5 分钟把聚合结果存一份快照，按天算在线率、文件变化、请求/错误/告警 |
+| MCP 接入 | `nekodeck mcp` 起 stdio MCP 服务器，AI 客户端直接看聚合视图 |
 | 透明代理 | `/api/v1/proxy/<实例>/...` 把请求原样转发给实例，前端不用处理 CORS |
 | 实例管理 | 名字、种类、地址、Bearer token 存在本地 `config.json`，token 只在服务端使用 |
 | 零依赖 | 标准库 `ThreadingHTTPServer` + `urllib` + 单页 HTML |
@@ -97,6 +98,7 @@ $ nekodeck check watch
 | `nekodeck search <关键词>` | 跨实例搜索（文件 / 审计 / 告警） |
 | `nekodeck inspect` | 立即巡检一次，快照写进 `deck.db` |
 | `nekodeck daily [--date] [--json]` | 当天日报（UTC 日期） |
+| `nekodeck mcp` | 以 MCP stdio 服务器运行 |
 | `nekodeck check <名字>` | 检查单个实例，输出 JSON |
 | `nekodeck token` | 打印管理 token |
 
@@ -135,6 +137,10 @@ Neko Deck 不存业务数据：`config.json` 里有实例列表和 token，`toke
 
 更细的分层和扩展点见 [docs/architecture.md](docs/architecture.md)。
 
+## MCP
+
+`nekodeck mcp` 会起一个只读的 MCP 服务器，六个工具：`deck_summary`、`deck_alerts`、`deck_search`、`deck_check`、`deck_daily`、`deck_instances`。Claude Desktop 的配置示例见 [docs/mcp.md](docs/mcp.md)。
+
 ## 安全边界
 
 - 默认只监听 `127.0.0.1`，请不要把端口直接暴露到公网；要远程看就走 nekogate。
@@ -147,7 +153,7 @@ Neko Deck 不存业务数据：`config.json` 里有实例列表和 token，`toke
 - [x] **M1**：实例管理、并发聚合、事件墙、透明代理、控制台（v0.1.0）
 - [x] **M2**：跨实例统一搜索（云的文件 + 监控的告警 + 网关的审计），v0.2.0
 - [x] **M3**：定时巡检与日报（快照对比、掉线趋势），v0.3.0
-- [ ] **M4**：MCP 暴露聚合视图，v1.0.0
+- [x] **M4**：MCP 暴露聚合视图，v1.0.0
 
 ## 开发
 

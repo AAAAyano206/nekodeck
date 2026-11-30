@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nekodeck"
+version = "0.1.0"
+description = "Neko 三件套的聚合总控台：一个面板看全你的云、网关和监控"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "ayano" }]
+keywords = ["cli", "tool"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+nekodeck = "nekodeck.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/AAAAyano206/nekodeck"
+Repository = "https://github.com/AAAAyano206/nekodeck"
+
+[tool.hatch.build.targets.wheel]
+packages = ["nekodeck"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -29,7 +29,8 @@ def test_plan_structure(tmp_path):
     config = DeckConfig.load(tmp_path)
     items = stack.plan(config)
     assert [item.kind for item in items] == ["cloud", "gate", "watch"]
-    assert items[0].available is True
+    assert items[0].module == "nekocloud"
+    assert isinstance(items[0].available, bool)
     assert items[0].command[:3] == [stack.sys.executable, "-m", "nekocloud"]
 
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.0 — 2026-11-30
+
+M3：定时巡检与日报。
+
+- 后台每 5 分钟自动巡检一次，聚合快照存本地 `deck.db`（不复制实例数据）
+- `nekodeck inspect` 手动巡检；`nekodeck daily [--date] [--json]` 看日报
+- 日报：在线率、文件数变化、请求/错误/告警汇总、一句话结论
+- API：`/api/v1/inspect`、`/api/v1/daily`、`/api/v1/snapshots`
+- 控制台加「巡检与日报」面板，手动巡检按钮 + 今日摘要
+
 ## v0.2.0 — 2026-11-30
 
 M2：跨实例搜索。

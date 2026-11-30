@@ -12,6 +12,7 @@ from . import __version__
 from .aggregate import collect, collect_alerts
 from .search import search
 from .config import DeckConfig, Instance, resolve_data_dir
+from .inspect import Inspector
 from .errors import BadRequest, DeckError
 from .server import run
 
@@ -120,6 +121,36 @@ def cmd_alerts(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_inspect(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    inspector = Inspector(Path(config.data_dir) / "deck.db")
+    snapshot = inspector.run_once(config, timeout=args.timeout)
+    totals = snapshot.get("totals", {})
+    print("巡检完成：%d/%d 在线，文件 %s 个、请求 %s 次、错误 %s 次"
+          % (totals.get("online", 0), totals.get("instances", 0),
+             totals.get("files", 0), totals.get("requests", 0), totals.get("errors", 0)))
+    for item in snapshot.get("instances", []):
+        mark = "✓" if item.get("status") == "ok" else "✗"
+        print("  %s %-10s %s" % (mark, item.get("name", "?"), item.get("detail", "")[:80]))
+    return 0
+
+
+def cmd_daily(args: argparse.Namespace) -> int:
+    config = open_config(args.data_dir)
+    inspector = Inspector(Path(config.data_dir) / "deck.db")
+    report = inspector.daily(args.date)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    print("日报 %s：%d 次巡检" % (report["date"], report["snapshots"]))
+    if report["online_rate"]:
+        print("  在线率：" + "、".join("%s %d%%" % (k, v * 100) for k, v in report["online_rate"].items()))
+    print("  文件变化：%+d" % report["files_delta"])
+    print("  请求 %d 次、错误 %d 次、告警 %d 条" % (report["requests"], report["errors"], report["alerts"]))
+    print("  " + report["verdict"])
+    return 0
+
+
 def cmd_search(args: argparse.Namespace) -> int:
     config = open_config(args.data_dir)
     try:
@@ -204,6 +235,15 @@ def build_parser() -> argparse.ArgumentParser:
     alerts = sub.add_parser("alerts", parents=[common], help="聚合事件墙")
     alerts.add_argument("--limit", type=int, default=30)
     alerts.set_defaults(func=cmd_alerts)
+
+    inspect_cmd = sub.add_parser("inspect", parents=[common], help="立即巡检一次")
+    inspect_cmd.add_argument("--timeout", type=float, default=5.0)
+    inspect_cmd.set_defaults(func=cmd_inspect)
+
+    daily_cmd = sub.add_parser("daily", parents=[common], help="日报")
+    daily_cmd.add_argument("--date", help="YYYY-MM-DD，默认今天（UTC）")
+    daily_cmd.add_argument("--json", action="store_true")
+    daily_cmd.set_defaults(func=cmd_daily)
 
     search_cmd = sub.add_parser("search", parents=[common], help="跨实例搜索")
     search_cmd.add_argument("query")

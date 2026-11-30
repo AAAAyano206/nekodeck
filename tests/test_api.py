@@ -108,3 +108,18 @@ def test_search_endpoint(deck, fake_cloud):
     assert data["counts"]["cloud"] == 1
     status, body, _ = request(base + "/api/v1/search?q=", token=app.token)
     assert status == 400
+
+
+def test_inspect_and_daily(deck, fake_cloud):
+    base, app = deck
+    app.config.add(Instance(name="cloud", kind="cloud", url=fake_cloud, token="t"))
+    app.config.save()
+    status, body, _ = request(base + "/api/v1/inspect", method="POST", token=app.token)
+    assert status == 200
+    assert json.loads(body)["totals"]["instances"] == 1
+    status, body, _ = request(base + "/api/v1/daily", token=app.token)
+    assert status == 200
+    assert json.loads(body)["snapshots"] == 1
+    status, body, _ = request(base + "/api/v1/snapshots", token=app.token)
+    assert status == 200
+    assert len(json.loads(body)["snapshots"]) == 1

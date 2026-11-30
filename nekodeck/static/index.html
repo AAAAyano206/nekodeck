@@ -93,6 +93,15 @@
   </div>
 
   <div class="panel">
+    <h3>巡检与日报</h3>
+    <form class="search" id="inspect-form">
+      <button type="submit" class="primary">现在巡检一次</button>
+      <span class="dim" id="inspect-hint">每 5 分钟自动巡检，快照留在本地</span>
+    </form>
+    <div id="daily" class="empty">今天还没有巡检记录喵</div>
+  </div>
+
+  <div class="panel">
     <h3>事件墙</h3>
     <table>
       <thead><tr><th style="width:80px">级别</th><th style="width:120px">来源</th><th style="width:170px">时间</th><th>内容</th></tr></thead>
@@ -224,6 +233,37 @@ async function refresh() {
   }
 }
 
+async function loadDaily() {
+  const box = document.getElementById("daily");
+  try {
+    const data = await api("/api/v1/daily");
+    if (!data.snapshots) { box.className = "empty"; box.textContent = data.verdict; return; }
+    box.className = "";
+    const rate = Object.entries(data.online_rate || {}).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join("、");
+    box.innerHTML = `
+      <div class="hit"><b>${data.date}</b> · ${data.snapshots} 次巡检</div>
+      <div class="hit"><span class="hit-detail">在线率：${rate || "—"}</span></div>
+      <div class="hit"><span class="hit-detail">文件变化 ${data.files_delta >= 0 ? "+" : ""}${data.files_delta}，请求 ${data.requests} 次、错误 ${data.errors} 次、告警 ${data.alerts} 条</span></div>
+      <div class="hit"><b>${data.verdict}</b></div>`;
+  } catch (err) {
+    box.className = "empty";
+    box.textContent = "日报读取失败：" + err.message;
+  }
+}
+
+document.getElementById("inspect-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const hint = document.getElementById("inspect-hint");
+  hint.textContent = "巡检中…";
+  try {
+    await api("/api/v1/inspect", { method: "POST" });
+    hint.textContent = "巡检完成，快照已存";
+    await loadDaily();
+  } catch (err) {
+    hint.textContent = "巡检失败：" + err.message;
+  }
+});
+
 document.getElementById("search-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const q = document.getElementById("search-q").value.trim();
@@ -273,6 +313,7 @@ document.getElementById("add-form").addEventListener("submit", async (ev) => {
 
 document.getElementById("token").value = token();
 refresh();
+loadDaily();
 setInterval(refresh, 15000);
 
 // 支持控制台链接带 ?q= 直接搜索

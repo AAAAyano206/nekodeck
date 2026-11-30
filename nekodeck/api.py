@@ -11,6 +11,7 @@ from typing import Optional
 
 from . import __version__
 from .aggregate import check_one, collect, collect_alerts
+from .inspect import Inspector
 from .search import search
 from .clients import Remote
 from .config import DeckConfig, Instance
@@ -28,9 +29,10 @@ def console_html() -> str:
 
 
 class App:
-    def __init__(self, config: DeckConfig, data_dir: Path):
+    def __init__(self, config: DeckConfig, data_dir: Path, inspector=None):
         self.config = config
         self.data_dir = Path(data_dir)
+        self.inspector = inspector or Inspector(self.data_dir / "deck.db")
         self.token = config.ensure_token()
         self.lock = threading.RLock()
 
@@ -154,6 +156,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(200, collect(self.app.config, timeout=max(1.0, min(30.0, timeout))))
         if parts == ["alerts"] and method == "GET":
             return self._send_json(200, collect_alerts(self.app.config))
+        if parts == ["inspect"] and method == "POST":
+            return self._send_json(200, self.app.inspector.run_once(self.app.config))
+        if parts == ["daily"] and method == "GET":
+            date = query.get("date", [None])[0]
+            return self._send_json(200, self.app.inspector.daily(date))
+        if parts == ["snapshots"] and method == "GET":
+            limit = int(query.get("limit", ["20"])[0])
+            return self._send_json(
+                200, {"snapshots": self.app.inspector.recent(limit=max(1, min(200, limit)))}
+            )
         if parts == ["search"] and method == "GET":
             q = query.get("q", [""])[0]
             limit = int(query.get("limit", ["20"])[0])

@@ -57,3 +57,12 @@ def test_search_empty(tmp_path: Path):
     result = run_cli(tmp_path, "search", "hello")
     assert result.returncode == 0, result.stderr
     assert "没有搜到" in result.stdout
+
+
+def test_inspect_and_daily(tmp_path: Path):
+    result = run_cli(tmp_path, "inspect")
+    assert result.returncode == 0, result.stderr
+    assert "巡检完成" in result.stdout
+    result = run_cli(tmp_path, "daily", "--json")
+    assert result.returncode == 0, result.stderr
+    assert '"snapshots": 1' in result.stdout
